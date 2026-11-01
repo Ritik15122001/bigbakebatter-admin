@@ -40,6 +40,7 @@ export const NAV_GROUPS = [
     label: 'Settings',
     items: [
       { to: '/settings', label: 'Store settings', icon: 'settings', keywords: 'business delivery phone address social' },
+      { to: '/email-settings', label: 'Email (SMTP)', icon: 'mail', keywords: 'smtp mail server outgoing email test gmail outlook' },
       { to: '/team', label: 'Team & account', icon: 'shield', keywords: 'admins password users staff' },
     ],
   },

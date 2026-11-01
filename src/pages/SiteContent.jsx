@@ -40,6 +40,10 @@ const DESCRIPTIONS = {
   reviews: 'Customer testimonials on the homepage. Reviews linked to a cake also show first on that cake’s page.',
 };
 
+const REVIEW_STATUSES = ['Published', 'Pending', 'Hidden'];
+const REVIEW_TONE = { Published: 'green', Pending: 'amber', Hidden: 'gray' };
+const reviewStatus = (r) => r.status || 'Published'; // older reviews have no status
+
 const clip = (s, n = 90) => (s && s.length > n ? `${s.slice(0, n)}…` : s || '');
 
 export default function SiteContent() {
@@ -67,6 +71,16 @@ export default function SiteContent() {
     }
   };
 
+  const setReviewStatus = async (r, status) => {
+    try {
+      upsert('reviews', await reviewService.setStatus(r, status));
+      toast.success(status === 'Published' ? 'Review published' : 'Review hidden', status === 'Published' ? `${r.name}'s review is now on the website.` : `${r.name}'s review is no longer shown.`);
+    } catch (err) {
+      toast.error('Could not update review', err.message);
+    }
+  };
+  const pendingReviews = data?.reviews.filter((r) => r.status === 'Pending').length || 0;
+
   return (
     <Page
       title="Catalogue extras"
@@ -78,8 +92,13 @@ export default function SiteContent() {
         {data && (
           <div className="u-stack">
             <p className="u-small u-muted" style={{ marginTop: -8 }}>{DESCRIPTIONS[tab]}</p>
+            {tab === 'reviews' && pendingReviews > 0 && (
+              <Alert tone="amber" icon="star" title={`${pendingReviews} customer review${pendingReviews === 1 ? ' is' : 's are'} waiting for approval`}>
+                Customers can review cakes from their delivered orders. Read each one, then choose Publish or Hide from its menu — nothing shows on the website until you publish it.
+              </Alert>
+            )}
             <Card flush className="u-x-mintable">
-              <TabTable tab={tab} data={data} onEdit={setEditing} onNew={() => setEditing('new')} onDelete={remove} />
+              <TabTable tab={tab} data={data} onEdit={setEditing} onNew={() => setEditing('new')} onDelete={remove} onReviewStatus={setReviewStatus} />
             </Card>
           </div>
         )}
@@ -109,7 +128,7 @@ export default function SiteContent() {
 }
 
 /* ====================== Tables ====================== */
-function TabTable({ tab, data, onEdit, onNew, onDelete }) {
+function TabTable({ tab, data, onEdit, onNew, onDelete, onReviewStatus }) {
   const navigate = useNavigate();
   const groupLabel = (key) => data.groups.find((g) => g.key === key)?.label;
   const productName = (id) => data.products.find((p) => p._id === id)?.name;
@@ -218,10 +237,15 @@ function TabTable({ tab, data, onEdit, onNew, onDelete }) {
       search={{ placeholder: 'Search reviews…', fields: (r) => `${r.name} ${r.occ} ${r.text} ${productName(r.product) || ''}` }}
       filters={[
         { key: 'rating', label: 'Any rating', options: ['5', '4', '3', '2', '1'].map((v) => ({ value: v, label: `${v} stars` })) },
+        { key: 'status', label: 'Any status', options: REVIEW_STATUSES, test: (r, v) => reviewStatus(r) === v },
+        { key: 'source', label: 'Any source', options: [{ value: 'customer', label: 'From a customer' }, { value: 'admin', label: 'Added by you' }], test: (r, v) => (v === 'customer') === !!r.user },
         { key: 'product', label: 'Linked or not', options: [{ value: 'linked', label: 'Linked to a cake' }, { value: 'general', label: 'General testimonial' }], test: (r, v) => (v === 'linked' ? !!r.product : !r.product) },
       ]}
       initialSort={{ key: 'createdAt', dir: 'desc' }}
+      highlight={(r) => r.status === 'Pending'}
       rowActions={(r) => [
+        reviewStatus(r) !== 'Published' && { label: 'Publish', icon: 'check', onClick: () => onReviewStatus(r, 'Published') },
+        reviewStatus(r) !== 'Hidden' && { label: 'Hide from website', icon: 'eyeoff', onClick: () => onReviewStatus(r, 'Hidden') },
         { label: 'Edit', icon: 'edit', onClick: () => onEdit(r) },
         r.product && productName(r.product) && { label: 'Open cake', icon: 'cake', onClick: () => navigate(`/cakes/${r.product}`) },
         { divider: true },
@@ -229,10 +253,11 @@ function TabTable({ tab, data, onEdit, onNew, onDelete }) {
       ]}
       empty={empty('star', 'No reviews yet', 'Testimonials from happy customers show on the homepage and build trust.')}
       columns={[
-        { key: 'name', header: 'Customer', sortable: true, render: (r) => <Cell avatar={r.name} title={r.name} sub={r.occ || '—'} /> },
+        { key: 'name', header: 'Customer', sortable: true, render: (r) => <Cell avatar={r.name} title={r.name} sub={[r.user && `Verified buyer${r.orderCode ? ` · ${r.orderCode}` : ''}`, r.occ].filter(Boolean).join(' · ') || '—'} /> },
         { key: 'rating', header: 'Rating', sortable: true, render: (r) => <Stars rating={r.rating} size="sm" /> },
         { key: 'text', header: 'Review', render: (r) => <span className="u-small u-muted u-x-clip">{r.text}</span> },
         { key: 'product', header: 'Cake', csv: (r) => productName(r.product) || '', render: (r) => (r.product ? productName(r.product) ? <Tag>{productName(r.product)}</Tag> : <span className="u-faint">Deleted cake</span> : <span className="u-faint">General</span>) },
+        { key: 'status', header: 'Status', shrink: true, csv: reviewStatus, render: (r) => <Status tone={REVIEW_TONE[reviewStatus(r)]}>{reviewStatus(r)}</Status> },
         { key: 'createdAt', header: 'Added', sortable: true, csv: (r) => fmtDate(r.createdAt), render: (r) => <span className="u-small u-muted">{fmtDate(r.createdAt)}</span> },
       ]}
     />

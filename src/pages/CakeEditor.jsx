@@ -457,7 +457,19 @@ function ReviewsCard({ productId, onUseStats }) {
   const reviews = data?.[0] || [];
   const products = data?.[1] || [];
 
-  const avg = reviews.length ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / reviews.length) * 10) / 10 : 0;
+  // Only reviews shown on the website count toward the cake's rating.
+  const live = reviews.filter((r) => !['Pending', 'Hidden'].includes(r.status));
+  const pending = reviews.length - live.length - reviews.filter((r) => r.status === 'Hidden').length;
+  const avg = live.length ? Math.round((live.reduce((s, r) => s + r.rating, 0) / live.length) * 10) / 10 : 0;
+
+  const setStatus = async (r, status) => {
+    try {
+      onSaved(await reviewService.setStatus(r, status));
+      toast.success(status === 'Published' ? 'Review published' : 'Review hidden', r.name);
+    } catch (e) {
+      toast.error('Could not update review', e.message);
+    }
+  };
 
   const onSaved = (r) => {
     setData(([list, prods]) => {
@@ -481,11 +493,11 @@ function ReviewsCard({ productId, onUseStats }) {
   return (
     <Card
       title="Customer reviews"
-      subtitle={reviews.length ? `${reviews.length} written review${reviews.length === 1 ? '' : 's'} · average ${avg}/5 — shown first on this cake's page` : 'Written reviews linked to this cake appear first on its product page.'}
+      subtitle={reviews.length ? `${live.length} published review${live.length === 1 ? '' : 's'}${live.length ? ` · average ${avg}/5` : ''}${pending ? ` · ${pending} waiting for approval` : ''} — shown first on this cake's page` : 'Written reviews linked to this cake appear first on its product page.'}
       flush
       actions={
         <>
-          {reviews.length > 0 && <Button size="sm" onClick={() => { onUseStats(avg, reviews.length); toast.info('Ratings updated', `Set to ${avg}★ from ${reviews.length} reviews — save to apply.`); }}>Use for store rating</Button>}
+          {live.length > 0 && <Button size="sm" onClick={() => { onUseStats(avg, live.length); toast.info('Ratings updated', `Set to ${avg}★ from ${live.length} reviews — save to apply.`); }}>Use for store rating</Button>}
           <Button size="sm" variant="primary" icon="plus" onClick={() => setEditing({})}>Add review</Button>
         </>
       }
@@ -505,11 +517,16 @@ function ReviewsCard({ productId, onUseStats }) {
                       <b className="u-strong">{r.name}</b>
                       {r.occ && <span className="u-xs u-muted">· {r.occ}</span>}
                       <Stars rating={r.rating} size="sm" />
+                      {r.status === 'Pending' && <Status tone="amber" size="sm">Pending</Status>}
+                      {r.status === 'Hidden' && <Status tone="gray" size="sm">Hidden</Status>}
+                      {r.user && <span className="u-xs u-muted">Verified buyer{r.orderCode ? ` · ${r.orderCode}` : ''}</span>}
                     </span>
                     <p className="u-small" style={{ color: 'var(--u-text)' }}>{r.text}</p>
                     <span className="u-xs u-faint">{fmtDate(r.createdAt)}</span>
                   </div>
                   <Menu items={[
+                    ['Pending', 'Hidden'].includes(r.status) && { label: 'Publish', icon: 'check', onClick: () => setStatus(r, 'Published') },
+                    r.status !== 'Hidden' && { label: 'Hide from website', icon: 'eyeoff', onClick: () => setStatus(r, 'Hidden') },
                     { label: 'Edit', icon: 'edit', onClick: () => setEditing(r) },
                     { label: 'Delete', icon: 'trash', danger: true, onClick: () => remove(r) },
                   ]} />
