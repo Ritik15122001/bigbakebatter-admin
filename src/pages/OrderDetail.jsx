@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import {
   Page, Card, Button, Status, Avatar, Thumb, Tag, KeyValue, Timeline, Alert, Drawer, Field, Input, Select, Textarea,
-  Loader, useAsync, useConfirm, toast, statusTone,
+  Segmented, Loader, useAsync, useConfirm, toast, statusTone,
 } from '../ui';
 import { ContactButtons, CopyValue, OrderStepper } from '../ui/ext-sales';
 import { mapsHref, parseDeliver, deliveryBucket, plural } from '../ui/ext-sales-utils';
@@ -244,6 +244,8 @@ export default function OrderDetail() {
                   </div>
                 )}
               </Card>
+
+              <FulfillmentCard order={order} onSaved={setOrder} />
             </div>
 
             <div className="u-stack">
@@ -376,6 +378,135 @@ function EditDelivery({ open, order, onClose, onSaved }) {
         <Field label="Cake message" error={errors.msg} hint={`${form.msg.length}/200 · piped on the cake`}>
           {(fid) => <Input id={fid} value={form.msg} maxLength={200} onChange={set('msg')} placeholder="Happy Birthday Aanya!" error={errors.msg} />}
         </Field>
+      </div>
+    </Drawer>
+  );
+}
+
+const FULFILLMENT_MODES = [{ value: 'Self', label: 'Self delivery' }, { value: 'Shiprocket', label: 'Shiprocket' }];
+
+function FulfillmentCard({ order, onSaved }) {
+  const [busy, setBusy] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const method = order.fulfillment?.method || 'Self';
+  const hasAwb = !!order.fulfillment?.awbCode;
+  const hasShiprocketOrder = !!order.fulfillment?.shiprocketShipmentId;
+
+  const handleModeChange = async (next) => {
+    if (next === method) return;
+    if (next === 'Shiprocket') { setDrawerOpen(true); return; }
+    if (hasAwb) { toast.error('Cannot switch back', 'Cancel the live Shiprocket shipment from the Shiprocket dashboard first.'); return; }
+    setBusy(true);
+    try {
+      onSaved(await orderService.setFulfillmentSelf(order._id));
+      toast.success('Set to self-delivery', order.code);
+    } catch (err) {
+      toast.error('Could not switch', err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const retry = async () => {
+    setBusy(true);
+    try {
+      onSaved(await orderService.retryShiprocketAwb(order._id));
+      toast.success('AWB assigned', order.code);
+    } catch (err) {
+      toast.error('AWB assignment failed', err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card title="Fulfillment" icon="truck">
+      <div className="u-stack tight">
+        <Field label="Who delivers this order?">
+          <Segmented items={FULFILLMENT_MODES} value={method} onChange={busy ? () => {} : handleModeChange} />
+        </Field>
+        {method === 'Self' && <span className="u-small u-muted">Delivered in-house — no courier involved.</span>}
+        {method === 'Shiprocket' && hasAwb && (
+          <KeyValue
+            items={[
+              ['Courier', order.fulfillment.courierName || '—'],
+              ['AWB', <CopyValue key="awb" value={order.fulfillment.awbCode} label="AWB copied" />],
+              ['Status', order.fulfillment.status || '—'],
+              ['Assigned', order.fulfillment.assignedAt ? fmtDateTime(order.fulfillment.assignedAt) : '—'],
+            ]}
+          />
+        )}
+        {method === 'Shiprocket' && !hasAwb && hasShiprocketOrder && (
+          <div className="u-stack tight">
+            <Alert tone="red" icon="alert" title="AWB assignment failed">
+              {order.fulfillment.lastError || 'Shiprocket order created, but no courier was assigned yet.'}
+            </Alert>
+            <Button variant="primary" icon="truck" loading={busy} onClick={retry}>Retry AWB assignment</Button>
+          </div>
+        )}
+      </div>
+      {drawerOpen && (
+        <ShiprocketDrawer order={order} onClose={() => setDrawerOpen(false)} onSaved={(o) => { onSaved(o); setDrawerOpen(false); }} />
+      )}
+    </Card>
+  );
+}
+
+function ShiprocketDrawer({ order, onClose, onSaved }) {
+  const [form, setForm] = useState({ city: '', state: '' });
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const save = async () => {
+    const e = {};
+    if (!form.city.trim()) e.city = 'Enter the city';
+    if (!form.state.trim()) e.state = 'Enter the state';
+    if (!order.pincode) e.pincode = 'This order has no delivery pincode on file — it was likely placed before Shiprocket was set up.';
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setSaving(true);
+    try {
+      const updated = await orderService.createShiprocketShipment(order._id, form);
+      toast.success(updated.fulfillment?.awbCode ? 'Shiprocket shipment created' : 'Order created — AWB needs a retry', order.code);
+      onSaved(updated);
+    } catch (err) {
+      toast.error('Could not create the shipment', err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Drawer
+      open
+      onClose={onClose}
+      title="Ship via Shiprocket"
+      description={`Order ${order.code}`}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" loading={saving} onClick={save}>Create Shiprocket shipment</Button>
+        </>
+      }
+    >
+      <div className="u-stack">
+        <KeyValue
+          items={[
+            ['Pincode', order.pincode || <span key="p" className="u-small u-faint">Not set on this order</span>],
+            ['Weight', order.shippingWeightKg ? `${order.shippingWeightKg} kg` : 'Estimated at booking'],
+          ]}
+        />
+        <div className="u-form-grid two">
+          <Field label="City" required error={errors.city}>
+            {(fid) => <Input id={fid} value={form.city} onChange={set('city')} error={errors.city} />}
+          </Field>
+          <Field label="State" required error={errors.state}>
+            {(fid) => <Input id={fid} value={form.state} onChange={set('state')} error={errors.state} />}
+          </Field>
+        </div>
+        {errors.pincode && <Alert tone="red" icon="alert">{errors.pincode}</Alert>}
       </div>
     </Drawer>
   );

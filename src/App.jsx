@@ -18,6 +18,7 @@ import Announcements from './pages/Announcements';
 import SiteContent from './pages/SiteContent';
 import Settings from './pages/Settings';
 import EmailSettings from './pages/EmailSettings';
+import ShiprocketSettings from './pages/ShiprocketSettings';
 import ContentPages from './pages/ContentPages';
 import Coupons from './pages/Coupons';
 import FestivalTheme from './pages/FestivalTheme';
@@ -68,6 +69,7 @@ export default function App() {
           <Route path="festival" element={<FestivalTheme />} />
           <Route path="settings" element={<Settings />} />
           <Route path="email-settings" element={<EmailSettings />} />
+          <Route path="shiprocket-settings" element={<ShiprocketSettings />} />
           <Route path="subscribers" element={<Subscribers />} />
           <Route path="team" element={<Team />} />
           <Route path="*" element={<Navigate to="/" replace />} />
