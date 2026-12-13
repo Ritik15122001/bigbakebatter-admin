@@ -19,6 +19,29 @@ const words = (s) => String(s || '').trim().split(/\s+/).filter(Boolean).length;
 const estimate = (body) => `${Math.max(1, Math.round(words(body) / 200))} min`;
 const EXCERPT_MAX = 220;
 
+/** `wrap` surrounds the selection; `prefix` starts each selected line. */
+const FORMATS = [
+  { label: 'B', title: 'Bold', wrap: '**' },
+  { label: 'I', title: 'Italic', wrap: '*' },
+  { label: 'Heading', title: 'Sub-heading', prefix: () => '## ' },
+  { label: '• List', title: 'Bullet list', prefix: () => '- ' },
+  { label: '1. List', title: 'Numbered list', prefix: (i) => `${i + 1}. ` },
+];
+
+function applyFormat(value, start, end, { wrap, prefix }) {
+  if (wrap) {
+    const picked = value.slice(start, end) || 'text';
+    return { value: value.slice(0, start) + wrap + picked + wrap + value.slice(end), start: start + wrap.length, end: start + wrap.length + picked.length };
+  }
+  const from = value.lastIndexOf('\n', start - 1) + 1;
+  const nl = value.indexOf('\n', end);
+  const to = nl === -1 ? value.length : nl;
+  const block = value.slice(from, to).split('\n')
+    .map((line, i) => prefix(i) + line.replace(/^(#{2,3} |[-*•] |\d{1,3}[.)] )/, ''))
+    .join('\n');
+  return { value: value.slice(0, from) + block + value.slice(to), start: from + block.length, end: from + block.length };
+}
+
 export default function BlogEditor() {
   const { id } = useParams();
   const isNew = id === 'new';
@@ -54,6 +77,13 @@ function Editor({ post, allPosts, comments }) {
   useUnloadGuard(dirty);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  const format = (kind) => {
+    const el = document.querySelector('textarea.w-body-input');
+    if (!el) return;
+    const next = applyFormat(form.body, el.selectionStart, el.selectionEnd, kind);
+    setForm((f) => ({ ...f, body: next.value }));
+    requestAnimationFrame(() => { el.focus(); el.setSelectionRange(next.start, next.end); });
+  };
   const cats = useMemo(() => [...new Set(['Guides', ...allPosts.map((p) => p.cat).filter(Boolean)])].sort(), [allPosts]);
   const titleError = !form.title.trim() ? 'Give the post a title' : '';
   const wc = words(form.body);
@@ -164,8 +194,11 @@ function Editor({ post, allPosts, comments }) {
           >
             {mode === 'write' ? (
               <div className="u-stack tight">
+                <div className="u-row" style={{ gap: 6, flexWrap: 'wrap' }} role="toolbar" aria-label="Formatting">
+                  {FORMATS.map((k) => <Button key={k.title} size="sm" type="button" title={k.title} aria-label={k.title} onClick={() => format(k)}>{k.label}</Button>)}
+                </div>
                 <Textarea className="w-body-input" value={form.body} onChange={set('body')} placeholder={'Write the full article here.\n\nLeave a blank line between paragraphs. Start a line with "## " for a sub-heading and "- " for a bullet point.'} />
-                <span className="u-hint">Blank line = new paragraph · “## ” = sub-heading · “- ” = bullet point · ⌘S / Ctrl+S saves</span>
+                <span className="u-hint">Blank line = new paragraph · “## ” = sub-heading · “- ” = bullet · “1. ” = numbered · **bold** · [text](/link) · ⌘S / Ctrl+S saves</span>
               </div>
             ) : (
               <article className="w-article">

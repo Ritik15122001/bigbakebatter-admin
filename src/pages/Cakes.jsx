@@ -76,7 +76,7 @@ export default function Cakes() {
     const sorter = SORTS.find((s) => s.value === sort)?.fn;
     return products
       .filter((p) => {
-        if (needle && !`${p.name} ${p.flavour} ${p.cat} ${p.tag} ${p.desc}`.toLowerCase().includes(needle)) return false;
+        if (needle && !`${p.name} ${p.sku || ''} ${p.flavour} ${p.cat} ${p.tag} ${p.desc}`.toLowerCase().includes(needle)) return false;
         if (f.cat && p.cat !== f.cat) return false;
         if (f.stock && p.stock !== f.stock) return false;
         if (f.tag && (f.tag === '__none' ? p.tag : p.tag !== f.tag)) return false;
@@ -131,9 +131,9 @@ export default function Cakes() {
   const exportCsv = () => {
     downloadCsv(
       'cakes',
-      ['Name', 'Category', 'Flavour', 'Base price', 'Weight prices', 'Qty', 'Stock', 'Sold', 'Rating', 'Reviews', 'Tag', 'Eggless', 'Veg', 'Corporate', 'Photos', 'Added'],
+      ['Name', 'SKU', 'Category', 'Flavour', 'Base price', 'Weight prices', 'Qty', 'Stock', 'Sold', 'Rating', 'Reviews', 'Tag', 'Eggless', 'Veg', 'Corporate', 'Photos', 'Added'],
       filtered.map((p) => [
-        p.name, p.cat, p.flavour, p.base, (p.weights || []).map((w) => `${w.w}: ${w.price}`).join('; '), p.qty ?? 0, p.stock, p.sold || 0,
+        p.name, p.sku || '', p.cat, p.flavour, p.base, (p.weights || []).map((w) => `${w.w}: ${w.price}`).join('; '), p.qty ?? 0, p.stock, p.sold || 0,
         p.rating || 0, p.reviews || 0, p.tag, p.eggless !== false ? 'Yes' : 'No', p.veg !== false ? 'Yes' : 'No', p.corporate ? 'Yes' : 'No',
         (p.img || []).length, fmtDate(p.createdAt),
       ])
@@ -143,7 +143,7 @@ export default function Cakes() {
   const columns = [
     {
       key: 'name', header: 'Cake', sortable: true,
-      render: (p) => <Cell thumb={p.img?.[0] || ''} title={p.name} sub={[p.flavour, p.eggless !== false ? 'Eggless' : 'Contains egg'].filter(Boolean).join(' · ')} />,
+      render: (p) => <Cell thumb={p.img?.[0] || ''} title={p.name} sub={[p.sku, p.flavour, p.eggless !== false ? 'Eggless' : 'Contains egg'].filter(Boolean).join(' · ')} />,
     },
     {
       key: 'cat', header: 'Category', sortable: true,
@@ -192,7 +192,7 @@ export default function Cakes() {
             <Card flush className="u-x-mintable">
               <div className="u-dt-toolbar">
                 <div className="u-dt-search">
-                  <Input icon="search" placeholder="Search name, flavour, category…" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <Input icon="search" placeholder="Search name, SKU, flavour, category…" value={q} onChange={(e) => setQ(e.target.value)} />
                 </div>
                 <div className="u-dt-filters">
                   <Select

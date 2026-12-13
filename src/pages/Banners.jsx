@@ -156,7 +156,7 @@ export default function Banners() {
                 <div className="u-stack tight">
                   <KeyValue items={STATUSES.map((s) => [s, <Status key={s} tone={s === 'Published' ? 'green' : 'gray'} plain>{counts[s]} {counts[s] === 1 ? 'banner' : 'banners'}</Status>])} />
                   {live.some((b) => !hasPhoto(b)) && <Alert tone="amber" icon="alert" title="Placeholder photo live">A published banner is still using the placeholder picture.</Alert>}
-                  <Alert tone="blue" icon="info">Wide landscape photos work best — about 1600 × 800 px, subject on the right so the text stays readable.</Alert>
+                  <Alert tone="blue" icon="info"><b>Banner size: 1920 × 800 px</b> (at least 1440 × 600), JPG or WebP under 500 KB. Keep the cake on the right and towards the centre: text sits on the left, and phones crop the sides.</Alert>
                   <Button as="a" href={`${STOREFRONT_URL}/`} target="_blank" rel="noreferrer" icon="external" block>Open homepage</Button>
                 </div>
               </Card>
@@ -242,6 +242,26 @@ export default function Banners() {
   );
 }
 
+/** Warns when the chosen photo is too small or the wrong shape for the slider. */
+function SizeCheck({ src }) {
+  const [size, setSize] = useState(null); // { src, w, h }
+  useEffect(() => {
+    if (!src) return undefined;
+    const img = new Image();
+    img.onload = () => setSize({ src, w: img.naturalWidth, h: img.naturalHeight });
+    img.src = resolveImg(src);
+    return () => { img.onload = null; };
+  }, [src]);
+  if (!src || size?.src !== src) return null;
+  const { w, h } = size;
+  const problem = w < 1440 || h < 600 ? 'It may look blurry on large screens.' : w / h < 1.8 ? 'It is too tall for the slider, so the top and bottom will be cut off.' : '';
+  return (
+    <Alert tone={problem ? 'amber' : 'green'} icon={problem ? 'alert' : 'check'}>
+      This photo is {w} × {h} px. {problem || 'Good size for the slider.'}
+    </Alert>
+  );
+}
+
 /* ---------------- editor drawer ---------------- */
 
 function BannerEditor({ original, initial, nextOrder, onClose, onSaved, onDelete }) {
@@ -312,9 +332,10 @@ function BannerEditor({ original, initial, nextOrder, onClose, onSaved, onDelete
           <Segmented value={form.status} onChange={(status) => setForm((f) => ({ ...f, status }))} items={STATUSES.map((s) => ({ value: s, label: s }))} />
         </Field>
 
-        <Field label="Photo" required={form.status === 'Published'} error={tried ? errors.img : ''} hint="Wide landscape photo, about 1600 × 800 px.">
+        <Field label="Photo · 1920 × 800 px" required={form.status === 'Published'} error={tried ? errors.img : ''} hint="Landscape JPG or WebP, at least 1440 × 600 px, under 500 KB. Cake on the right of centre.">
           <ImageUpload value={form.img} onChange={(img) => setForm((f) => ({ ...f, img }))} />
         </Field>
+        <SizeCheck src={form.img} />
         {!form.img && form.status !== 'Published' && (
           <Alert tone="amber" icon="image">No photo yet — you can save this as a draft, but it can’t be published until a real photo is added.</Alert>
         )}

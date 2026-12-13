@@ -122,6 +122,9 @@ export default function Login() {
               {submitting ? 'Signing in…' : 'Sign in'}
               <Icon name="aright" className="icon icon-sm" />
             </button>
+            <p className="tiny" style={{ textAlign: 'center' }}>
+              <a href={`${(import.meta.env.VITE_STOREFRONT_URL || 'http://localhost:5301').replace(/\/$/, '')}/forgot-password`} target="_blank" rel="noreferrer">Forgot password?</a>
+            </p>
           </form>
         </div>
       </main>

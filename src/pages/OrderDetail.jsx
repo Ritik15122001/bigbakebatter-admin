@@ -134,6 +134,7 @@ export default function OrderDetail() {
                       <Thumb src={thumbFor(it)} size="lg" icon="cake" />
                       <div className="sales-item-body">
                         <b>{it.name}</b>
+                        {it.sku && <span className="u-xs u-muted u-mono">{it.sku}</span>}
                         <div className="sales-item-meta">
                           {it.weight && <Tag>{it.weight}</Tag>}
                           {it.eggless ? <Status tone="green" size="sm">Eggless</Status> : <Status tone="gray" size="sm">With egg</Status>}
@@ -535,7 +536,7 @@ function PackingSlip({ order }) {
           {items.map((it, i) => (
             <tr key={i}>
               <td className="slip-qty">{it.qty}×</td>
-              <td>{it.name}{it.eggless && <span className="slip-tag">EGGLESS</span>}</td>
+              <td>{it.name}{it.eggless && <span className="slip-tag">EGGLESS</span>}{it.sku && <div style={{ fontSize: '8pt' }}>{it.sku}</div>}</td>
               <td>{it.weight || '—'}</td>
               <td>{it.note || '—'}</td>
             </tr>

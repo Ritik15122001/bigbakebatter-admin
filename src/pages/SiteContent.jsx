@@ -188,7 +188,7 @@ function TabTable({ tab, data, onEdit, onNew, onDelete, onReviewStatus }) {
         rowActions={menu((a) => `“${a.name}”`)}
         empty={empty('gift', 'No add-ons yet', 'Add-ons are extras like toppers and candles that shoppers add alongside a cake.')}
         columns={[
-          { key: 'name', header: 'Add-on', sortable: true, render: (a) => <Cell thumb={a.img || ''} title={a.name} sub={a.unit || 'per item'} /> },
+          { key: 'name', header: 'Add-on', sortable: true, render: (a) => <Cell thumb={a.img || ''} title={a.name} sub={[a.sku, a.unit || 'per item'].filter(Boolean).join(' · ')} /> },
           { key: 'cat', header: 'Group', sortable: true, csv: (a) => groupLabel(a.cat) || a.cat, render: (a) => (groupLabel(a.cat) ? <Tag>{groupLabel(a.cat)}</Tag> : <Status tone="red" size="sm">{a.cat || 'none'} (no group)</Status>) },
           { key: 'popular', header: 'Featured', csv: (a) => (a.popular ? 'Yes' : 'No'), render: (a) => (a.popular ? <Status tone="violet" size="sm">Featured</Status> : <span className="u-faint">—</span>) },
           { key: 'price', header: 'Price', align: 'right', sortable: true, render: (a) => <b className="u-num u-strong">{money(a.price)}</b> },

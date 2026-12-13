@@ -129,28 +129,65 @@ export function TagInput({ value = [], onChange, placeholder = 'Type and press E
 
 /* ---------------- Rich text preview ---------------- */
 
-/** Renders the storefront's long-text format: blank line = new paragraph, "## " = heading, "- " lines = bullet list. */
+/** `**bold**`, `*italic*` and `[label](href)` — the same rules as the storefront. */
+function inline(text) {
+  const parts = [];
+  const re = /\*\*(.+?)\*\*|\*(?!\s)([^*]+?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m[1]) parts.push(<strong key={m.index}>{m[1]}</strong>);
+    else if (m[2]) parts.push(<em key={m.index}>{m[2]}</em>);
+    else parts.push(<span key={m.index} className="u-link">{m[3]}</span>);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+/** Preview of the storefront's long-text format (BigBakeBatter/src/components/common/RichText.jsx — keep in step). */
 export function RichPreview({ text }) {
-  const blocks = String(text || '').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean);
+  const blocks = [];
+  let para = [];
+  let list = null;
+  const flush = () => {
+    if (para.length) blocks.push({ type: 'p', text: para.join(' ') });
+    if (list) blocks.push(list);
+    para = [];
+    list = null;
+  };
+  for (const raw of String(text || '').replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trim();
+    const heading = /^(#{2,3}) +(.*)$/.exec(line);
+    const item = /^(?:([-*•])|(\d{1,3})[.)]) +(.*)$/.exec(line);
+    if (!line) {
+      flush();
+    } else if (heading) {
+      flush();
+      blocks.push({ type: heading[1] === '##' ? 'h3' : 'h4', text: heading[2] });
+    } else if (item) {
+      const type = item[1] ? 'ul' : 'ol';
+      if (para.length || (list && list.type !== type)) flush();
+      list ||= { type, items: [], start: Number(item[2]) || 1 };
+      list.items.push(item[3]);
+    } else if (line.startsWith('> ')) {
+      flush();
+      blocks.push({ type: 'blockquote', text: line.slice(2) });
+    } else {
+      if (list) flush();
+      para.push(line);
+    }
+  }
+  flush();
   if (!blocks.length) return <p className="u-muted u-small">Nothing to preview yet.</p>;
   return (
     <div className="w-rich">
-      {blocks.flatMap((b, i) => {
-        const lines = b.split('\n');
-        const out = [];
-        let rest = lines;
-        if (lines[0].startsWith('## ')) {
-          out.push(<h3 key={`h${i}`}>{lines[0].slice(3)}</h3>);
-          rest = lines.slice(1);
-        }
-        if (!rest.length) return out;
-        if (rest.every((l) => /^\s*[-•]\s+/.test(l))) {
-          out.push(<ul key={`u${i}`}>{rest.map((l, j) => <li key={j}>{l.replace(/^\s*[-•]\s+/, '')}</li>)}</ul>);
-        } else {
-          out.push(<p key={`p${i}`}>{rest.map((l, j) => (j ? [<br key={j} />, l] : l))}</p>);
-        }
-        return out;
-      })}
+      {blocks.map(({ type: Tag, text: body, items, start }, i) => (items ? (
+        <Tag key={i} start={Tag === 'ol' ? start : undefined}>{items.map((it, j) => <li key={j}>{inline(it)}</li>)}</Tag>
+      ) : (
+        <Tag key={i}>{inline(body)}</Tag>
+      )))}
     </div>
   );
 }

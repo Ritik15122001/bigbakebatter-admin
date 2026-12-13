@@ -9,7 +9,7 @@ const DEFAULT_SLOTS = ['10 AM – 12 PM', '12 PM – 2 PM', '2 PM – 4 PM', '4 
 const THIS_YEAR = new Date().getFullYear();
 
 const toForm = (s = {}) => ({
-  name: s.name || '', since: s.since == null ? '' : String(s.since), phones: s.phones || [], email: s.email || '',
+  name: s.name || '', fssai: s.fssai || '', since: s.since == null ? '' : String(s.since), phones: s.phones || [], email: s.email || '',
   addressFull: s.addressFull || '', hours: s.hours || '', mapsLink: s.mapsLink || '', mapsEmbedSrc: s.mapsEmbedSrc || '',
   instagram: s.social?.instagram || '', facebook: s.social?.facebook || '', twitter: s.social?.twitter || '',
   deliveryFee: String(s.deliveryFee ?? 49), freeDeliveryAbove: String(s.freeDeliveryAbove ?? 1500),
@@ -30,6 +30,7 @@ function validate(f) {
   const e = {};
   if (!f.name.trim()) e.name = 'The business name is shown across the website';
   if (f.since !== '' && !(Number.isInteger(Number(f.since)) && Number(f.since) >= 1900 && Number(f.since) <= THIS_YEAR)) e.since = `Enter a year between 1900 and ${THIS_YEAR}`;
+  if (f.fssai.trim() && !/^\d{14}$/.test(f.fssai.trim())) e.fssai = 'The FSSAI number is exactly 14 digits';
   if (!f.phones.length) e.phones = 'Add at least one phone number';
   if (f.email && !/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = 'Enter a valid email address';
   if (!isValidLink(f.mapsLink) || !isHttps(f.mapsLink)) e.mapsLink = 'Must be a full https:// link';
@@ -44,6 +45,7 @@ function validate(f) {
 
 const toPayload = (f) => ({
   name: f.name.trim(),
+  fssai: f.fssai.trim(),
   since: f.since === '' ? undefined : Number(f.since),
   phones: f.phones,
   email: f.email.trim(),
@@ -126,6 +128,9 @@ function SettingsForm({ initial }) {
               {(id) => <Input id={id} type="number" inputMode="numeric" value={form.since} onChange={set('since')} error={err('since')} placeholder="e.g. 2016" />}
             </Field>
           </div>
+          <Field label="FSSAI licence number" hint="14 digits. Shown in the website footer and order emails." error={err('fssai')}>
+            {(id) => <Input id={id} inputMode="numeric" maxLength={14} value={form.fssai} onChange={set('fssai')} error={err('fssai')} placeholder="14-digit licence number" />}
+          </Field>
           <Field label="Phone numbers" required hint="Press Enter after each number. The first one shows in the header." error={err('phones')}>
             <TagInput value={form.phones} onChange={setVal('phones')} validate={validatePhone} inputMode="tel" placeholder="e.g. 9899660338" error={err('phones')} />
           </Field>

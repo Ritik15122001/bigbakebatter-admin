@@ -25,7 +25,7 @@ const TAG_PRESETS = ['Bestseller', 'New', 'Seasonal'];
 const isNum = (v) => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
 
 const EMPTY = {
-  name: '', desc: '', flavour: '', tag: '', img: [], cat: '',
+  name: '', sku: '', desc: '', flavour: '', tag: '', img: [], cat: '',
   base: '', tiers: { '1 KG': '', '1.5 KG': '', '2 KG': '' }, extra: [],
   rating: '0', reviews: '0', eggless: true, veg: true, corporate: false, qty: '20',
 };
@@ -34,7 +34,7 @@ function toForm(p) {
   const weights = Array.isArray(p.weights) ? p.weights : [];
   const map = new Map(weights.map((w) => [w.w, w.price]));
   return {
-    name: p.name || '', desc: p.desc || '', flavour: p.flavour || '', tag: p.tag || '', img: Array.isArray(p.img) ? p.img : [], cat: p.cat || '',
+    name: p.name || '', sku: p.sku || '', desc: p.desc || '', flavour: p.flavour || '', tag: p.tag || '', img: Array.isArray(p.img) ? p.img : [], cat: p.cat || '',
     base: p.base === undefined || p.base === null ? '' : String(p.base),
     tiers: Object.fromEntries(TIERS.map((t) => [t.w, map.has(t.w) ? String(map.get(t.w)) : ''])),
     extra: weights.filter((w) => !TIER_SET.has(w.w)).map((w) => ({ w: w.w, price: String(w.price) })),
@@ -47,6 +47,7 @@ function validate(form) {
   const e = {};
   if (form.name.trim().length < 2) e.name = 'Enter a name of at least 2 characters.';
   if (!form.cat) e.cat = 'Choose a category.';
+  if (!/^[A-Za-z0-9._-]{0,40}$/.test(form.sku.trim())) e.sku = 'Use letters, numbers, dot, dash or underscore.';
   if (!isNum(form.base) || Number(form.base) <= 0) e.base = 'Enter a price greater than ₹0.';
   if (!isNum(form.qty) || Number(form.qty) < 0 || !Number.isInteger(Number(form.qty))) e.qty = 'Enter a whole number, 0 or more.';
   if (!isNum(form.rating) || Number(form.rating) < 0 || Number(form.rating) > 5) e.rating = 'Rating must be between 0 and 5.';
@@ -71,6 +72,7 @@ function toPayload(form, isBox) {
   const extra = form.extra.filter((x) => x.w.trim() && isNum(x.price));
   return {
     name: form.name.trim(),
+    sku: form.sku.trim().toUpperCase(),
     desc: form.desc.trim(),
     flavour: form.flavour.trim(),
     tag: form.tag.trim(),
@@ -270,6 +272,9 @@ function Editor({ id, isNew, presetCat, categories: rawCats, flavours, product: 
             <div className="u-form-grid two">
               <Field label="Name" required error={err('name')} className="span-all">
                 {(fid) => <Input id={fid} value={form.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Belgian Chocolate Truffle" error={err('name')} maxLength={80} />}
+              </Field>
+              <Field label="SKU" error={err('sku')} hint={isNew ? 'Leave blank to generate one automatically.' : 'Stock code used on orders and courier bookings.'} className="span-all">
+                {(fid) => <Input id={fid} value={form.sku} onChange={(e) => set({ sku: e.target.value.toUpperCase() })} placeholder="e.g. BBB-BIR-0001" error={err('sku')} maxLength={40} />}
               </Field>
               <Field label="Description" hint={`${form.desc.length} characters · shown under the photos on the product page`} className="span-all">
                 {(fid) => <Textarea id={fid} rows={4} value={form.desc} onChange={(e) => set({ desc: e.target.value })} placeholder="Layers of dark chocolate sponge soaked in cocoa syrup, filled with a silky truffle ganache…" />}
