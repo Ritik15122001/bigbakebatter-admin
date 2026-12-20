@@ -7,6 +7,7 @@ import { FilterBar, TableEmpty } from '../ui/ext-sales';
 import {
   useTableFilters, deliveryBucket, parseDeliver, inThisWeek, telHref, waHref, copyText, iso, plural,
 } from '../ui/ext-sales-utils';
+import { stageOf } from '../components/orders/shipStage';
 import { orderService, ORDER_STATUSES } from '../services/orderService';
 import { money, fmtDateTime, fmtDate } from '../utils/format';
 
@@ -26,6 +27,21 @@ const FILTERS = [
       { value: 'upcoming', label: 'Later' }, { value: 'past', label: 'Past' },
     ],
     test: (o, v) => (v === 'thisweek' ? ['today', 'tomorrow', 'week'].includes(deliveryBucket(o.deliver)) && inThisWeek(parseDeliver(o.deliver)) : deliveryBucket(o.deliver) === v),
+  },
+  {
+    key: 'ship', label: 'Shipping',
+    options: [
+      { value: 'self', label: 'Self delivery' }, { value: 'shiprocket', label: 'Shiprocket' }, { value: 'pickup', label: 'Awaiting pickup' },
+      { value: 'transit', label: 'In transit' }, { value: 'problem', label: 'Problem' },
+    ],
+    test: (o, v) => {
+      const st = stageOf(o.fulfillment);
+      if (v === 'self') return (o.fulfillment?.method || 'Self') === 'Self';
+      if (v === 'shiprocket') return o.fulfillment?.method === 'Shiprocket';
+      if (v === 'pickup') return st === 'ready' && !o.fulfillment?.pickupScheduledAt;
+      if (v === 'transit') return st === 'transit' || (st === 'ready' && !!o.fulfillment?.pickupScheduledAt);
+      return st === 'problem' || st === 'noawb';
+    },
   },
   { key: 'pay', label: 'Payment method', options: ['UPI', 'Card', 'Net Banking'], test: (o, v) => o.pay === v },
   {
@@ -176,6 +192,14 @@ export default function Orders() {
                     const d = parseDeliver(o.deliver);
                     const title = live && b === 'today' ? <span style={{ color: 'var(--u-brand-2)' }}>Today</span> : live && b === 'tomorrow' ? 'Tomorrow' : d ? fmtDate(d) : o.deliver || '—';
                     return <Cell title={title} sub={o.slot || 'Any time'} />;
+                  },
+                },
+                {
+                  key: 'ship', header: 'Shipping',
+                  render: (o) => {
+                    const fl = o.fulfillment;
+                    if (fl?.method !== 'Shiprocket') return <Cell title="Self" sub="In-house" />;
+                    return <Cell title={fl.courierName || 'Shiprocket'} sub={fl.awbCode ? `${fl.awbCode} · ${fl.currentStatus || 'AWB assigned'}` : fl.currentStatus === 'Cancelled' ? 'Cancelled' : 'No AWB yet'} />;
                   },
                 },
                 { key: 'pay', header: 'Payment', render: (o) => <Cell title={o.pay} sub={o.promoCode ? `Promo ${o.promoCode}` : undefined} /> },

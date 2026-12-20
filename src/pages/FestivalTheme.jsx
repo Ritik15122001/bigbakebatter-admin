@@ -11,14 +11,76 @@ import { resolveImg } from '../utils/media';
 import { fmtDate } from '../utils/format';
 
 // Must match FESTIVAL_PRESETS in the storefront (src/festive/presets.js) and the backend `preset` enum.
-const PRESETS = [{ value: 'diwali', label: 'Diwali', swatch: ['#4a120a', '#e2570a', '#f4b740'] }];
+// `copy` is the starting banner wording; `window(year)` is the usual run of dates as [month, day] pairs.
+const PRESETS = [
+  {
+    value: 'diwali', label: 'Diwali', swatch: ['#4a120a', '#e2570a', '#f4b740'],
+    copy: { greeting: 'Happy Diwali', headline: 'Light up the festival with something sweet', sub: 'Festive cakes, gifting boxes and mithai-inspired bakes — baked fresh and delivered across the city.', cta: 'Shop Diwali treats' },
+    fx: {
+      palette: 'Saffron buttons, maroon announcement bar and a gold-trimmed footer.',
+      banner: 'Greeting, headline and button with flickering diyas, under the main slider.',
+      garland: ['Marigold garland', 'A toran of marigolds and bells hanging under the top menu on every page.'],
+      lights: ['Floating diya lights', 'Soft glowing lights drifting up the screen.'],
+      fireworks: 'Occasional small firework bursts at the top of the screen.',
+    },
+  },
+  {
+    value: 'christmas', label: 'Christmas', swatch: ['#0b2e1a', '#c62828', '#d4a017'], window: [[12, 18], [12, 26]],
+    copy: { greeting: 'Merry Christmas', headline: 'Bake the season bright', sub: 'Plum cakes, red velvet and festive gift boxes — baked fresh and delivered before the big day.', cta: 'Shop Christmas cakes' },
+    fx: {
+      palette: 'Red buttons, pine-green announcement bar and footer.',
+      banner: 'Greeting, headline and button with hanging baubles and a Christmas tree, under the main slider.',
+      garland: ['Holly garland', 'Red, gold and green baubles with bells hanging under the top menu on every page.'],
+      lights: ['Falling snow', 'Soft snowflakes drifting down the screen.'],
+      fireworks: null,
+    },
+  },
+  {
+    value: 'newyear', label: 'New Year', swatch: ['#0b1026', '#b45309', '#f4b740'], window: [[12, 27], [1, 2]],
+    copy: { greeting: 'Happy New Year', headline: 'Start the year with something sweet', sub: 'Midnight-party cakes and celebration boxes — baked fresh and delivered across the city.', cta: 'Shop celebration cakes' },
+    fx: {
+      palette: 'Midnight announcement bar and footer with gold buttons.',
+      banner: 'Greeting, headline and button with sparkles and the new year, under the main slider.',
+      garland: ['Star garland', 'Gold and silver stars hanging under the top menu on every page.'],
+      lights: ['Falling confetti', 'Colourful confetti tumbling down the screen.'],
+      fireworks: 'Occasional small firework bursts at the top of the screen.',
+    },
+  },
+  {
+    value: 'republic', label: 'Republic Day (26 Jan)', swatch: ['#ff9933', '#ffffff', '#138808'], window: [[1, 20], [1, 26]],
+    copy: { greeting: 'Happy Republic Day', headline: 'Celebrate 26 January with a slice of tricolour', sub: 'Tricolour cakes and celebration boxes — baked fresh and delivered across the city.', cta: 'Shop tricolour treats' },
+    fx: {
+      palette: 'Navy announcement bar and footer with a saffron-white-green stripe, and green buttons.',
+      banner: 'Greeting, headline and button with waving flags and the Ashoka Chakra, under the main slider.',
+      garland: ['Tricolour bunting', 'Saffron, white and green flags hanging under the top menu on every page.'],
+      lights: ['Tricolour confetti', 'Saffron, green and navy confetti tumbling down the screen.'],
+      fireworks: 'Occasional small tricolour firework bursts at the top of the screen.',
+    },
+  },
+];
+const presetOf = (v) => PRESETS.find((p) => p.value === v) || PRESETS[0];
+const COPY_KEYS = ['greeting', 'headline', 'sub', 'cta'];
 
-const EFFECTS = [
-  { key: 'palette', icon: 'palette', label: 'Festive colours', hint: 'Saffron buttons, maroon announcement bar and a gold-trimmed footer.' },
-  { key: 'banner', icon: 'image', label: 'Homepage festival banner', hint: 'Greeting, headline and button with flickering diyas, under the main slider.' },
-  { key: 'garland', icon: 'flower', label: 'Marigold garland', hint: 'A toran of marigolds and bells hanging under the top menu on every page.' },
-  { key: 'lights', icon: 'flame', label: 'Floating diya lights', hint: 'Soft glowing lights drifting up the screen.' },
-  { key: 'fireworks', icon: 'sparkles', label: 'Fireworks', hint: 'Occasional small firework bursts at the top of the screen.' },
+/** The next (or current) run of a preset's usual dates as yyyy-mm-dd, or null when it has none. */
+function usualDates(preset, today = new Date()) {
+  if (!preset.window) return null;
+  const [[m1, d1], [m2, d2]] = preset.window;
+  const at = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const now = at(today.getFullYear(), today.getMonth() + 1, today.getDate());
+  for (const y of [today.getFullYear() - 1, today.getFullYear(), today.getFullYear() + 1]) {
+    const start = at(y, m1, d1);
+    const end = at(m2 < m1 ? y + 1 : y, m2, d2); // New Year runs over into January
+    if (end >= now) return { startsAt: start, endsAt: end };
+  }
+  return null;
+}
+
+const effectsFor = (preset) => [
+  { key: 'palette', icon: 'palette', label: 'Festive colours', hint: preset.fx.palette },
+  { key: 'banner', icon: 'image', label: 'Homepage festival banner', hint: preset.fx.banner },
+  { key: 'garland', icon: 'flower', label: preset.fx.garland[0], hint: preset.fx.garland[1] },
+  { key: 'lights', icon: 'flame', label: preset.fx.lights[0], hint: preset.fx.lights[1] },
+  ...(preset.fx.fireworks ? [{ key: 'fireworks', icon: 'sparkles', label: 'Fireworks', hint: preset.fx.fireworks }] : []),
 ];
 
 const INTENSITY = [
@@ -62,7 +124,7 @@ const STATUS_TONE = { Off: 'gray', Scheduled: 'blue', Live: 'green', Ended: 'gra
 
 function DiwaliBanner({ form }) {
   return (
-    <div className={`w-diwali ${form.image ? 'with-img' : ''} ${form.effects.banner ? '' : 'dim'}`}>
+    <div data-theme={form.preset} className={`w-diwali ${form.image ? 'with-img' : ''} ${form.effects.banner ? '' : 'dim'}`}>
       <div className="w-diwali-copy">
         <span className="w-diwali-greet">{form.greeting || 'Greeting'}</span>
         <h3>{form.headline || 'Headline'}</h3>
@@ -152,8 +214,19 @@ export default function FestivalTheme() {
 
 function FestivalBody({ form, setForm, errors }) {
   const status = liveStatus(form);
-  const preset = PRESETS.find((p) => p.value === form.preset) || PRESETS[0];
+  const preset = presetOf(form.preset);
+  const EFFECTS = effectsFor(preset);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  /** Switching festival also swaps the banner wording and dates — but only the wording nobody has customised. */
+  const setPreset = (e) => setForm((f) => {
+    const next = presetOf(e.target.value);
+    const untouched = (k) => !f[k] || PRESETS.some((p) => p.copy[k] === f[k]);
+    return {
+      ...f, preset: next.value,
+      ...Object.fromEntries(COPY_KEYS.filter(untouched).map((k) => [k, next.copy[k]])),
+      ...(usualDates(next) || {}),
+    };
+  });
   const setEffect = (k, v) => setForm((f) => ({ ...f, effects: { ...f.effects, [k]: v } }));
   const onCount = EFFECTS.filter((fx) => form.effects[fx.key]).length;
   const count = (k) => <span className={(form[k] || '').length > LIMITS[k] ? 'u-error' : ''}>{(form[k] || '').length}/{LIMITS[k]}</span>;
@@ -181,7 +254,7 @@ function FestivalBody({ form, setForm, errors }) {
         <Card title="Festival & schedule" subtitle="Pick the festival and, optionally, when it runs." icon="cal">
           <div className="u-stack tight" style={{ gap: 16 }}>
             <Field label="Festival" hint={<span className="u-row" style={{ gap: 6 }}><span className="w-swatch">{preset.swatch.map((c) => <i key={c} style={{ background: c }} />)}</span>Colours, decorations and banner style</span>}>
-              {(id) => <Select id={id} value={form.preset} onChange={set('preset')} options={PRESETS} />}
+              {(id) => <Select id={id} value={form.preset} onChange={setPreset} options={PRESETS} />}
             </Field>
             <div className="u-form-grid two">
               <Field label="Start date" hint="Optional">
@@ -193,6 +266,7 @@ function FestivalBody({ form, setForm, errors }) {
             </div>
             <div className="u-row">
               <Button size="sm" icon="cal" onClick={() => setForm((f) => ({ ...f, startsAt: localToday() }))}>Start today</Button>
+              {usualDates(preset) && <Button size="sm" icon="cal" onClick={() => setForm((f) => ({ ...f, ...usualDates(preset) }))}>Use usual dates</Button>}
               {(form.startsAt || form.endsAt) && <Button size="sm" variant="ghost" icon="x" onClick={() => setForm((f) => ({ ...f, startsAt: '', endsAt: '' }))}>Clear dates</Button>}
             </div>
             <KeyValue
@@ -228,10 +302,10 @@ function FestivalBody({ form, setForm, errors }) {
             {!form.effects.banner && <Alert tone="amber" icon="eyeoff" title="Banner is switched off">Turn on “Homepage festival banner” in Effects to show it.</Alert>}
             <div className="u-form-grid two">
               <Field label="Greeting" error={errors.greeting} hint={count('greeting')}>
-                {(id) => <Input id={id} value={form.greeting} onChange={set('greeting')} placeholder="Happy Diwali" error={!!errors.greeting} />}
+                {(id) => <Input id={id} value={form.greeting} onChange={set('greeting')} placeholder={preset.copy.greeting} error={!!errors.greeting} />}
               </Field>
               <Field label="Button text" error={errors.cta} hint={count('cta')}>
-                {(id) => <Input id={id} value={form.cta} onChange={set('cta')} placeholder="Shop Diwali treats" error={!!errors.cta} />}
+                {(id) => <Input id={id} value={form.cta} onChange={set('cta')} placeholder={preset.copy.cta} error={!!errors.cta} />}
               </Field>
             </div>
             <Field label="Headline" error={errors.headline} hint={count('headline')}>
@@ -243,7 +317,7 @@ function FestivalBody({ form, setForm, errors }) {
             <Field label="Button link" error={errors.ctaHref} hint="Tip: link to a category, e.g. /shop?category=Brownies">
               {(id) => <Input id={id} icon="link" value={form.ctaHref} onChange={set('ctaHref')} placeholder="/shop or https://…" error={!!errors.ctaHref} />}
             </Field>
-            <Field label="Banner photo (optional)" hint="Without a photo the banner shows an illustrated rangoli.">
+            <Field label="Banner photo (optional)" hint="Without a photo the banner shows this festival's illustration.">
               <ImageUpload value={form.image} onChange={(image) => setForm((f) => ({ ...f, image }))} />
             </Field>
           </div>

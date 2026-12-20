@@ -209,6 +209,20 @@
 
 .w-diwali { position: relative; display: grid; grid-template-columns: 1.35fr 1fr; overflow: hidden; border-radius: 16px; color: #f6dfbd; background: radial-gradient(rgba(255, 209, 102, 0.14) 1.2px, transparent 1.6px) 0 0 / 18px 18px, radial-gradient(120% 90% at 0% 0%, #6b1d0d 0%, #4a120a 45%, #2a0b06 100%); border: 1px solid #6b2a12; min-height: 220px; }
 @media (max-width: 640px) { .w-diwali { grid-template-columns: 1fr; } .w-diwali .w-rangoli { display: none; } }
+.w-diwali[data-theme='christmas'] { color: #e8f5e9; background: radial-gradient(rgba(255, 255, 255, 0.12) 1.2px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(135deg, #0b2e1a, #14532d 55%, #0b2e1a); }
+.w-diwali[data-theme='christmas'] .w-diwali-greet { color: #fecaca; }
+.w-diwali[data-theme='christmas'] .w-diwali-copy p { color: #d1e7d6; }
+.w-diwali[data-theme='christmas'] .w-diwali-cta { background: #c62828; }
+.w-diwali[data-theme='newyear'] { color: #e5e7eb; background: radial-gradient(rgba(244, 183, 64, 0.16) 1.2px, transparent 1.6px) 0 0 / 22px 22px, linear-gradient(135deg, #0b1026, #1e1b4b 55%, #0b1026); }
+.w-diwali[data-theme='newyear'] .w-diwali-greet { color: #fcd34d; }
+.w-diwali[data-theme='newyear'] .w-diwali-copy p { color: #cbd0e6; }
+.w-diwali[data-theme='newyear'] .w-diwali-cta { background: #b45309; }
+.w-diwali[data-theme='republic'] { color: #e6ecff; background: linear-gradient(90deg, #ff9933 0 33.34%, #fff 33.34% 66.67%, #138808 66.67%) top / 100% 5px no-repeat, linear-gradient(135deg, #0b1f4b, #14307a 55%, #0b1f4b); }
+.w-diwali[data-theme='republic'] .w-diwali-greet { color: #ffb066; }
+.w-diwali[data-theme='republic'] .w-diwali-copy p { color: #cdd8f5; }
+.w-diwali[data-theme='republic'] .w-diwali-cta { background: #138808; }
+.w-diwali[data-theme]:not([data-theme='diwali']) .w-diwali-copy h3 { color: #fff !important; }
+.w-diwali[data-theme]:not([data-theme='diwali']) .w-diyas { display: none; }
 .w-diwali.dim { opacity: 0.45; filter: grayscale(0.4); }
 .w-diwali-copy { position: relative; z-index: 1; padding: 26px 24px 54px; display: flex; flex-direction: column; gap: 6px; }
 .w-diwali-greet { font-family: 'Dancing Script', 'Brush Script MT', cursive; font-size: 30px; color: #ffcf5c; line-height: 1; text-shadow: 0 0 18px rgba(255, 180, 60, 0.45); }
