@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Page, Card, Button, Field, Input, Loader, Alert, Cell, Status, Drawer, FormSection, useAsync, useConfirm, toast,
+  Page, Card, Button, Field, Input, Loader, Alert, Cell, Status, Drawer, useAsync, useConfirm, toast,
 } from '../ui';
 import { PasswordInput, StrengthMeter } from '../ui/ext-web';
 import { adminService } from '../services/adminService';
@@ -149,7 +149,8 @@ function PasswordCard() {
   return (
     <Card>
       <form onSubmit={submit}>
-        <FormSection title="Your password">
+        <div className="u-stack team-pw">
+          <h3 className="team-pw-title">Your password</h3>
           <Field label="Current password">
             {(id) => <PasswordInput id={id} value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" />}
           </Field>
@@ -158,7 +159,7 @@ function PasswordCard() {
           </Field>
           <StrengthMeter password={next} />
           <div><Button type="submit" variant="primary" loading={saving} disabled={!current || next.length < MIN}>Change password</Button></div>
-        </FormSection>
+        </div>
       </form>
     </Card>
   );
